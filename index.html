@@ -138,34 +138,26 @@ function identifyPassageFromOCR(text){
 async function importScanPhotos(files){
  const selected=Array.from(files||[]);if(!selected.length)return;
  let store={};try{store=JSON.parse(localStorage.getItem("sc2_photo_scans")||"{}");}catch(e){store={};}
- const status=document.getElementById("scanImportStatus");if(status)status.textContent="사진 저장 중...";
- let saved=0;
+ const status=document.getElementById("scanImportStatus");if(status)status.textContent="사진 용량 줄이는 중...";
+ let saved=0,failed=0;
  for(let i=0;i<selected.length;i++){
   try{
    const file=selected[i];
    const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});
    const img=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=data;});
-   const scale=Math.min(1,2200/Math.max(img.width,img.height));
-   const canvas=document.createElement("canvas");canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);
+   const scale=Math.min(1,1000/Math.max(img.width,img.height));
+   const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
    canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
-   const photo=canvas.toDataURL("image/jpeg",0.78),pendingKey="PENDING|"+Date.now()+"|"+i;
-   store[pendingKey]={photo,name:file.name};localStorage.setItem("sc2_photo_scans",JSON.stringify(store));saved++;
-  }catch(e){console.error("사진 저장 실패:",e);alert("사진 저장에 실패했어. 사진 용량을 줄이거나 한 장씩 추가해 줘.");}
-  if(status)status.textContent=(i+1)+"/"+selected.length+"장 처리 중 · 저장 "+saved+"장";
+   const key="PENDING|"+Date.now()+"|"+i;let photo=canvas.toDataURL("image/jpeg",0.42);store[key]={photo,name:file.name};
+   try{localStorage.setItem("sc2_photo_scans",JSON.stringify(store));saved++;}
+   catch(storageError){photo=canvas.toDataURL("image/jpeg",0.25);store[key]={photo,name:file.name};try{localStorage.setItem("sc2_photo_scans",JSON.stringify(store));saved++;}catch(e){delete store[key];failed++;}}
+  }catch(e){console.error("사진 저장 실패:",e);failed++;}
+  if(status)status.textContent=(i+1)+"/"+selected.length+"장 처리 · 저장 "+saved+"장";
  }
- renderModule();
- const updated=document.getElementById("scanImportStatus");if(updated)updated.textContent="사진 "+saved+"장 저장 완료. 사진마다 포함된 지문을 모두 선택해 줘.";
+ renderModule();const updated=document.getElementById("scanImportStatus");
+ if(updated)updated.textContent="사진 "+saved+"장 저장, "+failed+"장 실패. 실패하면 보관 중인 큰 사진을 먼저 정리해 줘.";
 }
-function assignPendingPhoto(key,button){
- const wrap=button.closest(".originalScanWrap");
- const selected=wrap?Array.from(wrap.querySelectorAll(".pendingAssignOptions input:checked")).map(x=>x.value):[];
- if(!selected.length){alert("이 사진에 들어 있는 지문을 하나 이상 선택해 줘.");return;}
- let store={};try{store=JSON.parse(localStorage.getItem("sc2_photo_scans")||"{}");}catch(e){alert("사진 정보를 읽지 못했어.");return;}
- const item=store[key];if(!item){alert("사진을 찾지 못했어. 사진을 다시 추가해 줘.");return;}
- selected.forEach(target=>{store["AUTO|"+target]=item.photo;});delete store[key];
- try{localStorage.setItem("sc2_photo_scans",JSON.stringify(store));}catch(e){alert("저장 공간이 부족해. 사진을 더 적게 추가해 줘.");return;}
- renderModule();
-}
+
 function openBatchChatGPT(){
  const scans=JSON.parse(localStorage.getItem("sc2_photo_scans")||"{}");
  const available=Object.keys(scans).filter(k=>k.startsWith("AUTO|")).map(k=>k.slice(5)).concat(Object.keys(ORIGINAL_PAGE_MAP).filter(k=>scans[ORIGINAL_PAGE_MAP[k]]));
