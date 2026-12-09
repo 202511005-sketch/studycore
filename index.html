@@ -43,7 +43,7 @@ button.selected{border-color:var(--accent);background:#302956}
 .bulkSourceBox .sourceArea{min-height:170px}
 .filePick{display:inline-flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
 .filePick input{max-width:190px}
-.originalScanWrap{margin:12px 0;padding:10px;background:#101a2b;border:1px solid var(--line);border-radius:13px}.originalScan{display:block;width:100%;height:auto;max-height:78vh;object-fit:contain;background:#fff;border-radius:8px}.scanCaption{font-size:11px;color:var(--muted);margin:7px 2px 0}.photoImport{margin-top:14px;padding:12px;border:1px dashed var(--line);border-radius:12px}.photoImport input{display:block;margin-top:10px;max-width:100%}</style>
+.originalScanWrap{margin:12px 0;padding:10px;background:#101a2b;border:1px solid var(--line);border-radius:13px}.originalScan{display:block;width:100%;height:auto;max-height:78vh;object-fit:contain;background:#fff;border-radius:8px}.scanCaption{font-size:11px;color:var(--muted);margin:7px 2px 0}.photoImport{margin-top:14px;padding:12px;border:1px dashed var(--line);border-radius:12px}.photoImport input{display:block;margin-top:10px;max-width:100%}.understandLong{line-height:1.9;font-size:15px}.understandLong h4{margin:0 0 10px}.understandLong p{margin:0 0 12px;line-height:1.9}.understandSteps{display:grid;gap:10px}.understandStep{padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2,transparent)}.understandStep p{margin:6px 0 0;line-height:1.8}.flowText{line-height:1.9;font-weight:600}</style>
 </head><body><div class="wrap">
 <header><div class="eyebrow">PERSONAL ENGLISH TRAINING</div><h1>STUDYCORE</h1><div class="sub">강 → 지문 → 어휘·이해·핵심·문법·변형 문제</div>
 <div class="tiny" style="margin-top:8px">버튼이 반응하지 않으면 파일을 기기에 저장한 뒤 Safari 또는 Chrome에서 열어줘. 미리보기 화면에서는 스크립트 실행이 제한될 수 있어.</div></header>
@@ -214,13 +214,16 @@ function passageKey(p){return p.lesson+"|"+p.n;}
 function renderModule(){const p=P[passageSelected];let c="";const key=passageKey(p);const saved=sourceTexts[key]||"";
 if(moduleSelected==="understand"){
  const points=(p.points||[]);
- c=`<h3>지문 이해 · 자세한 내용 풀이</h3>
- <div class="practiceBody"><b>1. 글의 핵심 주제</b><p>${p.topic}</p></div>
- <div class="practiceBody"><b>2. 전체 내용 설명</b><p>${p.summary}</p></div>
- <div class="practiceBody"><b>3. 문단의 핵심 논리와 세부 내용</b><ol>${points.map((v,i)=>`<li><b>핵심 ${i+1}</b><br>${v}</li>`).join("")}</ol></div>
- <div class="practiceBody"><b>4. 글의 전개 흐름</b><p>${p.flow}</p></div>
- <div class="practiceBody"><b>5. 읽을 때 놓치지 말아야 할 점</b><p>${p.summary} ${points.length?points[points.length-1]:""}</p></div>
- <p class="tiny">이 해설은 등록된 지문 요약과 핵심 정리를 바탕으로 풀어쓴 설명이야. 교재 원문 전체의 직역은 아니야.</p>`;
+ const expanded=points.map((v,i)=>"<p>"+escapeHTML(v)+" "+(i===0?"이 내용은 글에서 먼저 제시하는 핵심 생각이야.":i===1?"이 부분은 앞의 생각을 구체화하거나 뒷받침하는 세부 내용이야.":"마지막으로 이 점을 통해 글의 중심 주장이 어떻게 완성되는지 확인할 수 있어.")+"</p>").join("");
+ c=`<h3>전체 내용 설명</h3>
+ <p class="muted">저장된 지문 요약과 핵심 정리를 바탕으로 본문 전개 순서에 맞춰 풀어쓴 해설이야. 교재 원문을 그대로 옮긴 직역은 아니야.</p>
+ <div class="understandLong"><h4>글의 전체 내용</h4><p>${escapeHTML(p.summary)}</p>${expanded}</div>
+ <h3 style="margin-top:18px">내용 전개 순서</h3>
+ <div class="understandSteps">${points.map((v,i)=>"<div class=\"understandStep\"><b>"+(i+1)+". 세부 내용</b><p>"+escapeHTML(v)+"</p></div>").join("")}</div>
+ <h3 style="margin-top:18px">글의 논리 흐름</h3><p class="flowText">${escapeHTML(p.flow)}</p>
+ <h3 style="margin-top:18px">영어 학습용 글</h3>
+ ${reconstructed?`<div class="sourcePreview">${escapeHTML(reconstructed)}</div><p class="tiny">영어 학습용 재구성문 · 교재 원문과 문장별로 일치하지 않을 수 있어.</p>`:`<div class="empty">이 지문의 영어 재구성문은 아직 준비되지 않았어.</div>`}
+ <p class="tiny">원문 사진이나 원문 텍스트가 등록된 지문은 이후 원문에 맞춰 문장별 해설을 보강할 수 있어.</p>`;
 }
 if(moduleSelected==="original"){
  const rec=questionRecords[key]||{type:"blank",body:saved,options:"",answer:"",segments:"",insertSentence:""};
