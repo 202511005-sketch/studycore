@@ -211,7 +211,7 @@ function openBatchChatGPT(){
  window.open("https://chatgpt.com/","_blank","noopener");
 }
 function passageKey(p){return p.lesson+"|"+p.n;}
-function renderModule(){const p=P[passageSelected];let c="";const key=passageKey(p);const saved=sourceTexts[key]||"";
+function renderModule(){const p=P[passageSelected];let c="";const key=passageKey(p);const saved=sourceTexts[key]||"";const reconstructed=reconstructedEnglish[key]||"";
 if(moduleSelected==="understand"){
  const points=(p.points||[]);
  const expanded=points.map((v,i)=>"<p>"+escapeHTML(v)+" "+(i===0?"이 내용은 글에서 먼저 제시하는 핵심 생각이야.":i===1?"이 부분은 앞의 생각을 구체화하거나 뒷받침하는 세부 내용이야.":"마지막으로 이 점을 통해 글의 중심 주장이 어떻게 완성되는지 확인할 수 있어.")+"</p>").join("");
