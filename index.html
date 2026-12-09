@@ -359,7 +359,7 @@ function buildTransformQuestions(p,text){
 }function renderTransformQuestions(){const set=activeTransformSet;if(!set)return"";const score=set.questions.reduce((n,q,i)=>n+(set.answers[i]===q.answer?1:0),0);let html=set.questions.map((q,i)=>{const picked=set.answers[i];const choices=q.options.map((opt,j)=>{let cls="quizChoice";if(picked===j)cls+=" selected";if(set.graded&&j===q.answer)cls+=" correct";if(set.graded&&picked===j&&j!==q.answer)cls+=" wrong";return `<button class="${cls}" onclick="chooseTransformAnswer(${i},${j})" ${set.graded?"disabled":""}>${j+1}. ${escapeHTML(opt)}</button>`;}).join("");const result=set.graded?`<div class="practiceResult">${picked===q.answer?"정답":"오답"} · 정답 ${q.answer+1}번<br>${escapeHTML(q.explain)}</div>`:"";return `<article class="practiceItem"><h4>${i+1}. ${escapeHTML(q.type)}</h4><b>${escapeHTML(q.prompt)}</b><div class="practiceBody">${escapeHTML(q.body)}</div>${choices}${result}</article>`;}).join("");if(set.graded)html=`<div class="practiceResult"><b>점수: ${score} / ${set.questions.length}</b> · 선택하지 않은 문항은 오답 처리돼.</div>`+html;return html;}
 
 function filterWords(filter){if(filter==="all")return words;if(filter==="wrong")return words.filter(w=>wrong.includes(words.indexOf(w)));if(filter==="new")return words.filter(w=>!learned.includes(words.indexOf(w)));return words.filter(w=>w.lesson===filter||w.lesson+" "+w.n===filter);}
-function fillSelects(){const opts=['<option value="all">전체 강·지문</option>',...lessons.map(l=>`<option value="${l}">${l} 전체 지문</option>`),...P.map(p=>`<option value="${p.lesson} ${p.n}">${p.lesson} ${p.n}</option>`),'<option value="new">아직 안 외운 단어</option>','<option value="wrong">오답 단어</option>'];$("deckFilter").innerHTML=opts.join("");$("testFilter").innerHTML=opts.join("");}
+function fillSelects(){const opts=['<option value="all">전체 강·지문</option>',...lessons.map(l=>`<option value="${l}">${l} 전체 지문</option>`),...P.map(p=>`<option value="${p.lesson} ${p.n}">${p.lesson} ${p.n}</option>`),'<option value="new">아직 안 외운 단어</option>','<option value="wrong">오답 단어</option><option value="mock30">실전 모의고사 30문항</option>'];$("deckFilter").innerHTML=opts.join("");$("testFilter").innerHTML=opts.join("");}
 function buildDeck(f){deck=filterWords(f).map(w=>words.indexOf(w));deckPos=0;flipped=false;renderCard();}
 function studyThisWords(){switchView("vocab");const p=P[passageSelected];$("deckFilter").value=p.lesson+" "+p.n;buildDeck(p.lesson+" "+p.n);}
 function flipCard(){flipped=!flipped;$("flashKo").style.visibility=flipped?"visible":"hidden";$("flashHint").textContent=flipped?"뜻을 확인했으면 결과를 선택해":"카드를 눌러 한국어 뜻 확인";}
@@ -368,9 +368,34 @@ function nextCard(){if(!deck.length)return;deckPos=(deckPos+1)%deck.length;rende
 function shuffleDeck(){deck.sort(()=>Math.random()-.5);deckPos=0;renderCard()}
 function markWord(ok){if(!deck.length)return;let id=deck[deckPos];if(ok){if(!learned.includes(id))learned.push(id);wrong=wrong.filter(x=>x!==id)}else{if(!wrong.includes(id))wrong.push(id);learned=learned.filter(x=>x!==id)}save();nextCard();}
 $("deckFilter").onchange=()=>buildDeck($("deckFilter").value);
-function startTest(){let f=$("testFilter").value;let selected=filterWords(f);let vocabQ=selected.map(w=>({kind:"vocab",word:w,question:`다음 단어의 뜻으로 가장 적절한 것은?\\n\\n${w.en}`,choices:makeVocabOptions(w),answer:0,explain:`${w.en}의 뜻은 ‘${w.ko}’야.`}));let passageQ=P.filter(p=>f==="all"||p.lesson===f||p.lesson+" "+p.n===f).map(p=>({kind:"passage",p,question:p.quiz.question,choices:p.quiz.choices,answer:p.quiz.answer,explain:p.quiz.explain}));let set=[...vocabQ,...passageQ];set.sort(()=>Math.random()-.5);testSet=set.slice(0,Math.min(15,set.length));testPos=0;score=0;renderTestQ();}
+function buildMockExam(){
+ const eligible=P.map(p=>({p,key:passageKey(p),text:sourceTexts[passageKey(p)]||(questionRecords[passageKey(p)]||{}).body||""})).filter(v=>v.text.trim().length>80&&v.p.quiz&&Array.isArray(v.p.quiz.choices)&&v.p.quiz.choices.length>=4);
+ if(eligible.length<15)return {error:"30문항 모의고사를 만들려면 원문이 저장된 지문이 15개 이상 필요해. 현재 확인되는 지문은 "+eligible.length+"개야."};
+ const items=[];
+ eligible.slice(0,15).forEach(entry=>{
+  const p=entry.p,key=entry.key,passage={key,title:p.lesson+" "+p.n,text:entry.text},q=p.quiz;
+  const first=shuffleList(q.choices.slice(0,4).map((label,i)=>({label,correct:i===q.answer})));
+  items.push({kind:"mock",passage,group:key,question:q.question,choices:first.map(v=>v.label),answer:first.findIndex(v=>v.correct),explain:q.explain||p.summary});
+  const point=(p.points||[])[0],wrong=P.filter(v=>v!==p).flatMap(v=>v.points||[]).filter(Boolean).slice(0,3);
+  if(point&&wrong.length===3){const second=shuffleList([{label:point,correct:true},...wrong.map(label=>({label,correct:false}))]);items.push({kind:"mock",passage,group:key,question:"윗글의 내용과 일치하는 것은?",choices:second.map(v=>v.label),answer:second.findIndex(v=>v.correct),explain:point});}
+ });
+ return items.length>=30?{questions:items.slice(0,30)}:{error:"자료가 부족해 30문항을 만들 수 없어."};
+}
+function startTest(){
+ let f=$("testFilter").value;
+ if(f==="mock30"){const exam=buildMockExam();if(exam.error){$("testArea").innerHTML='<div class="empty">'+escapeHTML(exam.error)+'</div>';return;}testSet=exam.questions;testPos=0;score=0;renderTestQ();return;}
+ let selected=filterWords(f);let vocabQ=selected.map(w=>({kind:"vocab",word:w,question:`다음 단어의 뜻으로 가장 적절한 것은?\\n\\n${w.en}`,choices:makeVocabOptions(w),answer:0,explain:`${w.en}의 뜻은 ‘${w.ko}’야.`}));let passageQ=P.filter(p=>f==="all"||p.lesson===f||p.lesson+" "+p.n===f).map(p=>({kind:"passage",p,question:p.quiz.question,choices:p.quiz.choices,answer:p.quiz.answer,explain:p.quiz.explain}));let set=[...vocabQ,...passageQ];set.sort(()=>Math.random()-.5);testSet=set.slice(0,Math.min(15,set.length));testPos=0;score=0;renderTestQ();}
 function makeVocabOptions(w){let pool=words.filter(x=>x.ko!==w.ko).map(x=>x.ko);pool=[...new Set(pool)];pool.sort(()=>Math.random()-.5);let a=[w.ko,...pool.slice(0,3)];a.sort(()=>Math.random()-.5);let index=a.indexOf(w.ko);return {choices:a,answer:index};}
 function renderTestQ(){if(!testSet.length){$("testArea").innerHTML='<div class="empty">문제를 만들 단어가 없어.</div>';return;}let q=testSet[testPos];answered=false;$("testNo").textContent=(testPos+1)+" / "+testSet.length+" · 정답 "+score;
+if(q.kind==="mock"){
+ const prev=testPos>0?testSet[testPos-1]:null,showPassage=!prev||prev.group!==q.group;
+ const passageHtml=showPassage?'<div class="practiceBody"><b>'+escapeHTML(q.passage.title)+'</b><br><br>'+escapeHTML(q.passage.text)+'</div>':'<div class="tiny">위 지문에 이어지는 문항</div>';
+ const prompt=passageHtml+'<div class="tiny">문항 '+(testPos+1)+' / 30</div><h3>'+escapeHTML(q.question)+'</h3>';
+ $("testArea").innerHTML=prompt+q.choices.map((v,i)=>'<button class="quizChoice" data-i="'+i+'">'+(i+1)+'. '+escapeHTML(v)+'</button>').join("")+'<div id="answerInfo" class="content" style="display:none"></div><div class="row between"><span class="tiny" id="scoreLine"></span><button class="btnMain" id="nextTest" disabled>'+(testPos===29?"결과 보기":"다음 문항")+'</button></div>';
+ document.querySelectorAll(".quizChoice").forEach(b=>b.onclick=()=>{if(answered)return;answered=true;const i=Number(b.dataset.i),ok=i===q.answer;if(ok)score++;document.querySelectorAll(".quizChoice").forEach((el,j)=>{el.disabled=true;if(j===q.answer)el.classList.add("correct");else if(j===i&&!ok)el.classList.add("wrong")});$("answerInfo").style.display="block";$("answerInfo").innerHTML='<b>'+(ok?"정답이야!":"오답이야.")+'</b><p>'+escapeHTML(q.explain)+'</p>';$("nextTest").disabled=false;$("scoreLine").textContent="현재 "+score+"개 정답";});
+ $("nextTest").onclick=()=>{if(testPos===29){$("testArea").innerHTML='<div class="empty"><h2>모의고사 완료</h2><p>30문항 중 '+score+'문항 정답</p><p>정답률 '+Math.round(score/30*100)+'%</p><button class="btnMain" onclick="startTest()">다시 풀기</button></div>';$("testNo").textContent="완료 · "+score+"/30";}else{testPos++;renderTestQ();}};
+ return;
+}
 let prompt=q.kind==="vocab"?`<div class="tiny">${q.word.lesson} · ${q.word.n} · 어휘</div><h2 style="font-size:24px;margin-top:10px">${q.word.en}</h2>`:`<div class="tiny">${q.p.lesson} · ${q.p.n} · ${q.p.quiz.type}</div><h3 style="margin-top:10px">${q.question}</h3>`;
 let ch=q.kind==="vocab"?q.choices.choices:q.choices;let ans=q.kind==="vocab"?q.choices.answer:q.answer;
 $("testArea").innerHTML=prompt+ch.map((x,i)=>`<button class="quizChoice" data-i="${i}">${i+1}. ${x}</button>`).join("")+`<div id="answerInfo" class="content" style="display:none"></div><div class="row between" style="margin-top:12px"><span class="tiny" id="scoreLine"></span><button class="btnMain" id="nextTest" disabled>${testPos===testSet.length-1?"결과 보기":"다음 문제"}</button></div>`;
