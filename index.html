@@ -385,7 +385,7 @@ function startTest(){
  let f=$("testFilter").value;
  if(f==="mock30"){const exam=buildMockExam();if(exam.error){$("testArea").innerHTML='<div class="empty">'+escapeHTML(exam.error)+'</div>';return;}testSet=exam.questions;testPos=0;score=0;renderTestQ();return;}
  let selected=filterWords(f);let vocabQ=selected.map(w=>({kind:"vocab",word:w,question:`다음 단어의 뜻으로 가장 적절한 것은?\\n\\n${w.en}`,choices:makeVocabOptions(w),answer:0,explain:`${w.en}의 뜻은 ‘${w.ko}’야.`}));let passageQ=P.filter(p=>f==="all"||p.lesson===f||p.lesson+" "+p.n===f).map(p=>({kind:"passage",p,question:p.quiz.question,choices:p.quiz.choices,answer:p.quiz.answer,explain:p.quiz.explain}));let set=[...vocabQ,...passageQ];set.sort(()=>Math.random()-.5);testSet=set.slice(0,Math.min(15,set.length));testPos=0;score=0;renderTestQ();}
-function normalizeMeaning(s){return String(s||"").toLowerCase().replace(/[~～]/g,"").replace(/[()[\\]{}.,!?·/\\s]/g,"").replace(/^(뜻은|의미는)/,"").replace(/(하다|되다)$/,"");}
+function normalizeMeaning(s){return String(s||"").toLowerCase().replace(/[~～]/g,"").replace(/[()[\]{}.,!?·\/\s]/g,"").replace(/^(뜻은|의미는)/,"").replace(/(하다|되다)$/,"");}
 function meaningAliases(expected){
  const aliases={
   "일화":["에피소드","짧은 이야기"],"기존의":["종전의","원래의","이미 존재하는"],"접근하다":["다가가다","이용하다"],"철저하게":["꼼꼼하게","완전히"],"추상적인":["관념적인","구체적이지 않은"],"연관성":["관련성","관계"],"연관":["관련","연결"],"효과적인":["효율적인","효과가 있는"],"동기를 부여하다":["의욕을 주다","동기를 주다"],"낯선":["익숙하지 않은","생소한"],"받아들이다":["수용하다","수락하다"],"참신성":["새로움","독창성"],"포용적인":["배타적이지 않은","아우르는"],"저항":["반항","반발"],"접근하기 쉬운":["이용하기 쉬운","다가가기 쉬운"],"유통":["분배","보급"],"복잡한":["뒤얽힌","난해한"],"평범한":["보통의","일반적인"],"특정한":["일정한","어떤"],"엄격함":["엄격한 정도","엄격한 태도"],"가상의":["실제하지 않는","상상의"]
