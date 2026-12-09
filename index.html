@@ -230,8 +230,8 @@ if(moduleSelected==="grammar")c=`<h3>문법·구문 포인트</h3><ul>${p.gramma
 if(moduleSelected==="vocablist")c=`<h3>이 지문의 어휘</h3><div class="wordlist">${p.words.map(w=>`<div class="word"><div><strong>${w.en}</strong>${w.extra?'<span class="extraTag">추가 어휘</span>':''}</div><span>${w.ko}</span></div>`).join("")}</div>`;
 if(moduleSelected==="transform"){
  if(!saved)c=`<h3>원문 기반 실전 변형</h3><p>먼저 <b>영어 원문</b> 탭에 이 지문의 본문을 붙여넣고 저장해 줘. 그러면 원문 문장을 실제로 섞거나 일부를 비워서 문제를 만들 수 있어.</p><button class="btnMain" onclick="openOriginalTab()">영어 원문 입력하기</button>`;
- else if(activeTransformSet&&activeTransformSet.key===key)c=`<h3>실전 변형 문제 41문항</h3><p class="muted">순서 배열 10 · 문장 삽입 8 · 빈칸 추론 8 · 어휘 6 · 어법 4 · 요약 4 · 내용 이해 1</p><div class="practiceIntro"><span class="pill">${activeTransformSet.questions.length}문항</span><button onclick="gradeTransformPractice()" class="btnMain">채점하기</button><button onclick="startTransformPractice()">새 문제 세트</button></div>${renderTransformQuestions()}`;
- else c=`<h3>원문 기반 실전 변형</h3><p>저장된 원문을 바탕으로 실제 영어 문장을 재배열하고, 문장 삽입·빈칸·어휘 문제 등 7개 유형의 변형 문제를 최대 41문항 만들어.</p><div class="practiceIntro"><span class="pill">최대 41문항 / 7개 유형</span><button class="btnMain" onclick="startTransformPractice()">41문제 생성하기</button><button onclick="openOriginalTab()">원문 확인·수정</button></div>`;
+ else if(activeTransformSet&&activeTransformSet.key===key)c=`<h3>지문 맞춤 핵심 변형 문제</h3><p class="muted">저장한 문제 유형 + 주제·핵심 내용·문법·핵심 어휘 중심</p><div class="practiceIntro"><span class="pill">${activeTransformSet.questions.length}문항</span><button onclick="gradeTransformPractice()" class="btnMain">채점하기</button><button onclick="startTransformPractice()">새 문제 세트</button></div>${renderTransformQuestions()}`;
+ else c=`<h3>원문 기반 실전 변형</h3><p>저장된 원문을 바탕으로 실제 영어 문장을 재배열하고, 문장 삽입·빈칸·어휘 문제 등 7개 유형의 변형 문제를 지문마다 중요한 내용과 저장한 문제 유형을 반영해 출제해.</p><div class="practiceIntro"><span class="pill">지문별 핵심 포인트 중심</span><button class="btnMain" onclick="startTransformPractice()">핵심 문제 생성하기</button><button onclick="openOriginalTab()">원문 확인·수정</button></div>`;
 }
 $("moduleContent").innerHTML=c;
  if(moduleSelected==="original")renderQuestionFields();
@@ -304,11 +304,59 @@ function makeBlankQuestion(sentences,p,used){const vocab=p.words.map(w=>w.en).fi
 function makeVocabQuestion(p,used){const pool=p.words.filter(w=>w.ko&&w.en);if(pool.length<5)return null;const target=takeRandom(pool,1,used)[0]||pool[Math.floor(Math.random()*pool.length)];const choices=[target.ko,...takeRandom(pool.map(w=>w.ko).filter(x=>x!==target.ko),4)];const options=shuffleList(choices);return{type:"어휘",prompt:"다음 표현의 의미로 가장 적절한 것은?",body:target.en,options,answer:options.indexOf(target.ko),explain:target.en+"의 뜻은 ‘"+target.ko+"’야."};}
 function makeGrammarQuestion(p,sentences,used){const pool=p.grammar.filter(x=>x&&!used.includes(x));if(!pool.length)return null;const target=takeRandom(pool,1)[0];const distractors=takeRandom(P.flatMap(x=>x.grammar||[]).filter(x=>x!==target),3);const options=shuffleList([target,...distractors]);return{type:"어법·구문",prompt:"이 지문에서 다루는 문법·구문 포인트로 알맞은 것은?",body:sentences[Math.floor(Math.random()*sentences.length)],options,answer:options.indexOf(target),explain:"이 지문의 문법 포인트: "+target};}
 function makeSummaryQuestion(p){const wrong=takeRandom(P.filter(x=>x!==p).map(x=>x.summary),3);const options=shuffleList([p.summary,...wrong]);return{type:"요약·주제",prompt:"다음 중 이 지문의 핵심 내용을 가장 정확하게 요약한 것은?",body:p.topic,options,answer:options.indexOf(p.summary),explain:"이 지문은 "+p.summary};}
-function buildTransformQuestions(p,text){const sentences=splitSourceSentences(text);if(sentences.length<7)return{error:"문제를 다양하게 만들려면 원문에 문장이 7개 이상 필요해. 문단 구분과 마침표를 확인해 줘."};const qs=[];for(let i=0;i<10;i++)qs.push(makeOrderQuestion(sentences));for(let i=0;i<8;i++)qs.push(makeInsertionQuestion(sentences));const used=[];for(let i=0;i<8;i++){const q=makeBlankQuestion(sentences,p,used);if(q){qs.push(q);const m=q.explain.match(/‘(.+?)’/);if(m)used.push(m[1]);}}for(let i=0;i<6;i++){const q=makeVocabQuestion(p,used);if(q)qs.push(q);}const grammarUsed=[];for(let i=0;i<4;i++){const q=makeGrammarQuestion(p,sentences,grammarUsed);if(q){qs.push(q);grammarUsed.push(q.explain.replace("이 지문의 문법 포인트: ",""));}}for(let i=0;i<4;i++)qs.push(makeSummaryQuestion(p));const q=p.quiz;if(q)qs.push({type:"내용 이해",prompt:q.question,body:p.topic,options:q.choices,answer:q.answer,explain:q.explain});return{questions:shuffleList(qs),sentences};}
-function startTransformPractice(){const p=P[passageSelected];const text=sourceTexts[passageKey(p)]||"";const built=buildTransformQuestions(p,text);if(built.error){alert(built.error);return;}activeTransformSet={key:passageKey(p),questions:built.questions,answers:{},graded:false};renderModule();}
-function chooseTransformAnswer(qi,oi){if(!activeTransformSet||activeTransformSet.graded)return;activeTransformSet.answers[qi]=oi;renderModule();}
-function gradeTransformPractice(){if(!activeTransformSet)return;activeTransformSet.graded=true;renderModule();}
-function renderTransformQuestions(){const set=activeTransformSet;if(!set)return"";const score=set.questions.reduce((n,q,i)=>n+(set.answers[i]===q.answer?1:0),0);let html=set.questions.map((q,i)=>{const picked=set.answers[i];const choices=q.options.map((opt,j)=>{let cls="quizChoice";if(picked===j)cls+=" selected";if(set.graded&&j===q.answer)cls+=" correct";if(set.graded&&picked===j&&j!==q.answer)cls+=" wrong";return `<button class="${cls}" onclick="chooseTransformAnswer(${i},${j})" ${set.graded?"disabled":""}>${j+1}. ${escapeHTML(opt)}</button>`;}).join("");const result=set.graded?`<div class="practiceResult">${picked===q.answer?"정답":"오답"} · 정답 ${q.answer+1}번<br>${escapeHTML(q.explain)}</div>`:"";return `<article class="practiceItem"><h4>${i+1}. ${escapeHTML(q.type)}</h4><b>${escapeHTML(q.prompt)}</b><div class="practiceBody">${escapeHTML(q.body)}</div>${choices}${result}</article>`;}).join("");if(set.graded)html=`<div class="practiceResult"><b>점수: ${score} / ${set.questions.length}</b> · 선택하지 않은 문항은 오답 처리돼.</div>`+html;return html;}
+function buildTransformQuestions(p,text){
+ const key=passageKey(p),rec=questionRecords[key]||{};
+ const qs=[];
+ const cleanOptions=v=>String(v||"").split(/\n+/).map(s=>s.replace(/^\s*[①②③④⑤1-5][.)、:]?\s*/,"").trim()).filter(Boolean);
+ const answerIndex=v=>{const n=Number(String(v||"").match(/[1-5]/)?.[0]);return Number.isFinite(n)&&n>=1&&n<=5?n-1:-1;};
+ // 1) 사용자가 저장한 유형별 문제는 가능한 한 원형을 유지해 출제
+ if(rec.type==="order"&&rec.segments){
+  const seg=rec.segments.split(/\n\s*\n|\n(?=[A-C][.)、:])/).map(s=>s.replace(/^\s*[A-C][.)、:]\s*/,"").trim()).filter(Boolean);
+  if(seg.length>=3){
+   const letters=["A","B","C"],shown=seg.slice(0,3).map((v,i)=>({v,orig:i}));
+   const orders=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+   const correct=rec.answer?String(rec.answer).toUpperCase().replace(/[^ABC]/g,"").split("").join("-"):"A-B-C";
+   const opts=[correct,...orders.map(o=>o.map(i=>letters[i]).join("-")).filter(v=>v!==correct)].slice(0,4);
+   qs.push({type:"저장한 순서 배열",prompt:"글의 흐름에 맞게 문단을 배열한 것은?",body:shown.map((v,i)=>letters[i]+". "+v.v).join("\n\n"),options:opts,answer:0,explain:"저장한 정답 순서는 "+correct+"야. 문단 사이의 연결 관계를 확인해 봐."});
+  }
+ }else if(rec.type==="insertion"&&rec.insertSentence&&rec.body){
+  const ai=answerIndex(rec.answer);
+  if(ai>=0)qs.push({type:"저장한 문장 삽입",prompt:"주어진 문장이 들어갈 가장 적절한 위치는?",body:"삽입할 문장\n"+rec.insertSentence+"\n\n본문\n"+rec.body,options:["①","②","③","④","⑤"],answer:ai,explain:"저장한 정답 위치는 "+(ai+1)+"번이야. 삽입 문장의 지시어와 앞뒤 논리 관계를 확인해 봐."});
+ }else if(["blank","vocab","grammar"].includes(rec.type)&&rec.body){
+  const opts=cleanOptions(rec.options),ai=answerIndex(rec.answer);
+  if(opts.length>=2&&ai>=0&&ai<opts.length){
+   const labels={blank:"저장한 빈칸 추론",vocab:"저장한 어휘",grammar:"저장한 어법"};
+   const prompts={blank:"문맥상 빈칸에 들어갈 말로 가장 적절한 것은?",vocab:"문맥과 의미를 고려할 때 가장 적절한 표현은?",grammar:"밑줄 친 부분 또는 선택지 중 문법적으로 적절한 것은?"};
+   qs.push({type:labels[rec.type],prompt:prompts[rec.type],body:rec.body,options:opts,answer:ai,explain:"네가 저장한 정답은 "+(ai+1)+"번이야."});
+  }
+ }
+ // 2) 지문별 핵심 주제·요지: 무작위 문장 대신 해당 지문의 핵심 퀴즈를 우선 사용
+ if(p.quiz&&Array.isArray(p.quiz.choices)&&p.quiz.choices.length>=2){
+  qs.push({type:"핵심 요지",prompt:p.quiz.question,body:p.topic,options:p.quiz.choices,answer:p.quiz.answer,explain:p.quiz.explain||p.summary});
+ }else{
+  const summaries=[p.summary,...P.filter(x=>x!==p).slice(0,3).map(x=>x.summary)];
+  qs.push({type:"핵심 요약",prompt:"다음 중 이 지문의 핵심 내용을 가장 정확하게 요약한 것은?",body:p.topic,options:summaries,answer:0,explain:p.summary});
+ }
+ // 3) 핵심 내용: 각 지문의 핵심 정리에서 출제
+ (p.points||[]).slice(0,2).forEach((point,i)=>{
+  const distractors=P.filter(x=>x!==p).flatMap(x=>x.points||[]).filter(v=>v!==point).slice(i*3,i*3+3);
+  const options=[point,...distractors].slice(0,4);
+  if(options.length>=3)qs.push({type:"핵심 내용 확인",prompt:"다음 중 이 지문에서 설명한 내용으로 가장 적절한 것은?",body:p.topic,options,answer:0,explain:point});
+ });
+ // 4) 지문 고유의 문법·구문 포인트를 출제. 다른 지문 문법을 섞어 정답을 흐리지 않음.
+ (p.grammar||[]).slice(0,2).forEach((g,i)=>{
+  const options=[g,...P.filter(x=>x!==p).flatMap(x=>x.grammar||[]).filter(v=>v!==g).slice(i*3,i*3+3)];
+  qs.push({type:"지문 핵심 문법",prompt:"이 지문에서 확인해야 할 문법·구문 포인트는?",body:p.topic,options,answer:0,explain:"핵심 문법 포인트: "+g});
+ });
+ // 5) 단어는 지문별 어휘 중 앞쪽 핵심 항목만 소수 출제
+ (p.words||[]).filter(w=>w.en&&w.ko&&!w.extra).slice(0,2).forEach(w=>{
+  const distractors=(p.words||[]).filter(v=>v!==w&&v.ko&&!v.extra).slice(0,3).map(v=>v.ko);
+  const options=[w.ko,...distractors];
+  if(options.length>=3)qs.push({type:"핵심 어휘",prompt:"다음 표현의 문맥상 의미로 가장 적절한 것은?",body:w.en,options,answer:0,explain:w.en+"의 뜻은 ‘"+w.ko+"’야."});
+ });
+ if(qs.length<3)return{error:"이 지문에 출제할 핵심 정보가 부족해. 지문 이해·핵심 정리·문법 자료를 먼저 확인해 줘."};
+ return{questions:qs,sentences:splitSourceSentences(text)};
+}function renderTransformQuestions(){const set=activeTransformSet;if(!set)return"";const score=set.questions.reduce((n,q,i)=>n+(set.answers[i]===q.answer?1:0),0);let html=set.questions.map((q,i)=>{const picked=set.answers[i];const choices=q.options.map((opt,j)=>{let cls="quizChoice";if(picked===j)cls+=" selected";if(set.graded&&j===q.answer)cls+=" correct";if(set.graded&&picked===j&&j!==q.answer)cls+=" wrong";return `<button class="${cls}" onclick="chooseTransformAnswer(${i},${j})" ${set.graded?"disabled":""}>${j+1}. ${escapeHTML(opt)}</button>`;}).join("");const result=set.graded?`<div class="practiceResult">${picked===q.answer?"정답":"오답"} · 정답 ${q.answer+1}번<br>${escapeHTML(q.explain)}</div>`:"";return `<article class="practiceItem"><h4>${i+1}. ${escapeHTML(q.type)}</h4><b>${escapeHTML(q.prompt)}</b><div class="practiceBody">${escapeHTML(q.body)}</div>${choices}${result}</article>`;}).join("");if(set.graded)html=`<div class="practiceResult"><b>점수: ${score} / ${set.questions.length}</b> · 선택하지 않은 문항은 오답 처리돼.</div>`+html;return html;}
 
 function filterWords(filter){if(filter==="all")return words;if(filter==="wrong")return words.filter(w=>wrong.includes(words.indexOf(w)));if(filter==="new")return words.filter(w=>!learned.includes(words.indexOf(w)));return words.filter(w=>w.lesson===filter||w.lesson+" "+w.n===filter);}
 function fillSelects(){const opts=['<option value="all">전체 강·지문</option>',...lessons.map(l=>`<option value="${l}">${l} 전체 지문</option>`),...P.map(p=>`<option value="${p.lesson} ${p.n}">${p.lesson} ${p.n}</option>`),'<option value="new">아직 안 외운 단어</option>','<option value="wrong">오답 단어</option>'];$("deckFilter").innerHTML=opts.join("");$("testFilter").innerHTML=opts.join("");}
