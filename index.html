@@ -126,7 +126,7 @@ function clearOriginalText(){const key=passageKey(P[passageSelected]);if(!confir
 function importBulkSources(){
  const area=$("bulkSourceArea");if(!area)return;
  const raw=area.value.trim();
- const re=/^[ \\t]*(\\d{1,2})\\s*강\\s*(\\d{1,2})\\s*번[ \\t]*$/gm;
+ const re=/^[ \t]*(\d{1,2})\s*강\s*(\d{1,2})\s*번[ \t]*$/gm;
  const matches=[...raw.matchAll(re)];
  if(!matches.length){alert("지문 제목을 '13강 1번' 형식으로 적어 줘.");return;}
  let imported=0,skipped=0;
