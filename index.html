@@ -48,6 +48,7 @@ button.selected{border-color:var(--accent);background:#302956}
 <header><div class="eyebrow">PERSONAL ENGLISH TRAINING</div><h1>STUDYCORE</h1><div class="sub">강 → 지문 → 어휘·이해·핵심·문법·변형 문제</div>
 <div class="tiny" style="margin-top:8px">버튼이 반응하지 않으면 파일을 기기에 저장한 뒤 Safari 또는 Chrome에서 열어줘. 미리보기 화면에서는 스크립트 실행이 제한될 수 있어.</div></header>
 <div class="stats"><div class="stat"><b id="totalWords">0</b><span>등록 어휘</span></div><div class="stat"><b id="mastered">0</b><span>외운 어휘</span></div><div class="stat"><b id="wrongNum">0</b><span>오답 어휘</span></div></div>
+<div class="panel"><div class="row between"><h2>데이터 백업</h2><span class="pill">기기 변경·복구용</span></div><p class="tiny">원문, 문제 유형별 저장 내용, 단어 학습 기록, 오답 기록, 교재 사진을 JSON 파일 하나로 백업해.</p><div class="row"><button class="btnMain" onclick="exportStudyBackup()">백업 파일 다운로드</button><label class="filePick">백업 복원<input type="file" accept=".json,application/json" onchange="importStudyBackup(this)" style="display:none"></label></div><p id="backupStatus" class="tiny">백업 파일은 안전한 곳에 보관해. 복원하면 현재 데이터가 백업 내용으로 교체돼.</p></div>
 <nav class="nav">
 <button class="active" data-view="home">강·지문 선택</button><button data-view="vocab">단어 암기</button><button data-view="test">객관식 시험</button><button data-view="wrong">오답 노트</button>
 </nav>
@@ -92,6 +93,33 @@ let lessonSelected="13강", passageSelected=0, moduleSelected="understand";
 let deck=[],deckPos=0,flipped=false,testSet=[],testPos=0,answered=false,score=0,sourceMode="all";
 const $=id=>document.getElementById(id);
 const lessons=[...new Set(P.map(p=>p.lesson))];
+function exportStudyBackup(){
+ const keys=["sc2_source_texts","sc2_question_records","sc2_learned","sc2_wrong","sc2_photo_scans"];
+ const data={app:"STUDYCORE",backupVersion:1,createdAt:new Date().toISOString(),data:{}};
+ keys.forEach(k=>{const value=localStorage.getItem(k);if(value!==null){try{data.data[k]=JSON.parse(value);}catch(e){data.data[k]=value;}}});
+ const blob=new Blob([JSON.stringify(data)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="studycore-backup-"+new Date().toISOString().slice(0,10)+".json";
+ document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+ const status=$("backupStatus");if(status)status.textContent="백업 파일 다운로드를 시작했어. 파일 앱에서 저장됐는지 확인해 줘.";
+}
+function importStudyBackup(input){
+ const file=input.files&&input.files[0];if(!file)return;
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const backup=JSON.parse(String(reader.result||""));
+   if(backup.app!=="STUDYCORE"||!backup.data||typeof backup.data!=="object")throw new Error("올바른 STUDYCORE 백업 파일이 아니야.");
+   if(!confirm("현재 STUDYCORE 저장 데이터를 백업 파일 내용으로 교체할까? 복원 전 현재 데이터도 별도로 백업해 줘."))return;
+   const keys=["sc2_source_texts","sc2_question_records","sc2_learned","sc2_wrong","sc2_photo_scans"];
+   keys.forEach(k=>{if(Object.prototype.hasOwnProperty.call(backup.data,k))localStorage.setItem(k,JSON.stringify(backup.data[k]));else localStorage.removeItem(k);});
+   alert("백업 복원이 완료됐어. 페이지를 새로고침할게.");location.reload();
+  }catch(e){alert("백업 복원 실패: "+e.message);}
+  finally{input.value="";}
+ };
+ reader.onerror=()=>alert("백업 파일을 읽지 못했어.");
+ reader.readAsText(file);
+}
 function save(){localStorage.setItem("sc2_learned",JSON.stringify(learned));localStorage.setItem("sc2_wrong",JSON.stringify(wrong));stats()}
 function stats(){$("totalWords").textContent=words.length;$("mastered").textContent=learned.length;$("wrongNum").textContent=wrong.length}
 function switchView(name){document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id===name));document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===name));if(name==="wrong")renderWrong();if(name==="vocab"&&!deck.length)buildDeck("all");}
