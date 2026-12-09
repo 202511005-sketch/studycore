@@ -358,15 +358,25 @@ function splitSourceSentences(text){
  return String(text||"").replace(/\\s+/g," ").split(/(?<=[.!?])\\s+(?=[A-Z“])/).map(v=>v.trim()).filter(v=>v.length>15);
 }
 function startTransformPractice(){
- const p=P[passageSelected],key=passageKey(p);
- const text=String(sourceTexts[key]||(questionRecords[key]||{}).body||"").trim();
- const result=buildTransformQuestions(p,text);
- if(!result||result.error){alert(result?.error||"문제를 생성하지 못했어.");return;}
- activeTransformSet={key,questions:result.questions,answers:{},graded:false};
- moduleSelected="transform";
- document.querySelectorAll(".moduleTabs button").forEach(b=>b.classList.toggle("active",b.dataset.module==="transform"));
- renderModule();
+ try{
+  const p=P[passageSelected];
+  if(!p)throw new Error("선택된 지문 정보를 찾을 수 없어. 강과 지문을 다시 선택해 줘.");
+  const key=passageKey(p);
+  const text=String(sourceTexts[key]||(questionRecords[key]||{}).body||"").trim();
+  const result=buildTransformQuestions(p,text);
+  if(!result||result.error)throw new Error(result?.error||"문제를 생성하지 못했어.");
+  if(!Array.isArray(result.questions)||result.questions.length===0)throw new Error("이 지문에서 생성된 문제가 없어.");
+  activeTransformSet={key,questions:result.questions,answers:{},graded:false};
+  moduleSelected="transform";
+  document.querySelectorAll(".moduleTabs button").forEach(b=>b.classList.toggle("active",b.dataset.module==="transform"));
+  renderModule();
+ }catch(err){
+  const box=document.getElementById("moduleContent");
+  if(box)box.insertAdjacentHTML("beforeend",'<div class="practiceResult" style="margin-top:12px">문제 생성 중 오류: '+escapeHTML(err&&err.message?err.message:String(err))+'</div>');
+  console.error("STUDYCORE transform error",err);
+ }
 }
+window.startTransformPractice=startTransformPractice;
 function chooseTransformAnswer(questionIndex,choiceIndex){
  const set=activeTransformSet;
  if(!set||set.graded||!set.questions[questionIndex])return;
