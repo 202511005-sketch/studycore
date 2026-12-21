@@ -92,7 +92,8 @@ allWords.forEach(w=>{const k=w.lesson+"|"+w.n+"|"+w.en.toLowerCase();if(!seen.ha
 const words=unique;
 let learned=[],wrong=[],starred=[];
 try{const v=JSON.parse(localStorage.getItem("sc2_learned")||"[]");if(Array.isArray(v))learned=v;}catch(e){console.warn("STUDYCORE learned storage reset",e);}
-try{const v=JSON.parse(localStorage.getItem("sc2_wrong")||"[]");if(Array.isArray(v))wrong=v;}catch(e){console.warn("STUDYCORE wrong storage reset",e);}\ntry{const v=JSON.parse(localStorage.getItem("sc2_starred")||"[]");if(Array.isArray(v))starred=v.filter(i=>Number.isInteger(i)&&i>=0&&i<words.length);}catch(e){console.warn("STUDYCORE starred storage reset",e);}
+try{const v=JSON.parse(localStorage.getItem("sc2_wrong")||"[]");if(Array.isArray(v))wrong=v;}catch(e){console.warn("STUDYCORE wrong storage reset",e);}
+try{const v=JSON.parse(localStorage.getItem("sc2_starred")||"[]");if(Array.isArray(v))starred=v.filter(i=>Number.isInteger(i)&&i>=0&&i<words.length);}catch(e){console.warn("STUDYCORE starred storage reset",e);}
 let lessonSelected="13강", passageSelected=0, moduleSelected="understand";
 let deck=[],deckPos=0,flipped=false,testSet=[],testPos=0,answered=false,score=0,sourceMode="all";
 const $=id=>document.getElementById(id);
